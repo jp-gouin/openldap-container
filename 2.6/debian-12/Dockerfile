@@ -5,6 +5,7 @@ FROM docker.io/bitnami/minideb:bookworm
 
 ARG DOWNLOADS_URL="downloads.bitnami.com/files/stacksmith"
 ARG TARGETARCH
+ARG VERSION="2.6.13"
 
 LABEL org.opencontainers.image.base.name="docker.io/bitnami/minideb:bookworm" \
       org.opencontainers.image.created="2026-08-05" \
@@ -13,7 +14,7 @@ LABEL org.opencontainers.image.base.name="docker.io/bitnami/minideb:bookworm" \
       org.opencontainers.image.source="https://github.com/bitnami/containers/tree/main/bitnami/openldap" \
       org.opencontainers.image.title="openldap" \
       org.opencontainers.image.vendor="Reprostat" \
-      org.opencontainers.image.version="2.6.13"
+      org.opencontainers.image.version="${VERSION}"
 
 ENV HOME="/" \
     OS_ARCH="${TARGETARCH:-amd64}" \
@@ -28,7 +29,7 @@ RUN --mount=type=secret,id=downloads_url,env=SECRET_DOWNLOADS_URL \
     DOWNLOADS_URL=${SECRET_DOWNLOADS_URL:-${DOWNLOADS_URL}} ; \
     mkdir -p /tmp/bitnami/pkg/cache/ ; cd /tmp/bitnami/pkg/cache/ || exit 1 ; \
     COMPONENTS=( \
-      "openldap-2.6.13-0-linux-${OS_ARCH}-debian-12" \
+      "openldap-${VERSION}-0-linux-${OS_ARCH}-debian-12" \
     ) ; \
     for COMPONENT in "${COMPONENTS[@]}"; do \
       if [ ! -f "${COMPONENT}.tar.gz" ]; then \
@@ -42,21 +43,21 @@ RUN --mount=type=secret,id=downloads_url,env=SECRET_DOWNLOADS_URL \
 # Build and install check_password.so module
 RUN install_packages git build-essential libcrack2-dev libldap2-dev libsasl2-dev libssl-dev groff-base && \
     cd /tmp && \
-    curl -SsLf https://www.openldap.org/software/download/OpenLDAP/openldap-release/openldap-2.6.9.tgz -o openldap-2.6.9.tgz && \
-    tar -xzf openldap-2.6.9.tgz && \
-    cd openldap-2.6.9 && \
+    curl -SsLf https://www.openldap.org/software/download/OpenLDAP/openldap-release/openldap-${VERSION}.tgz -o openldap-${VERSION}.tgz && \
+    tar -xzf openldap-${VERSION}.tgz && \
+    cd openldap-${VERSION} && \
     ./configure --prefix=/tmp/openldap-build --disable-slapd --disable-backends && \
     make depend && \
     cd /tmp && \
     git clone https://github.com/ltb-project/openldap-ppolicy-check-password.git && \
     cd openldap-ppolicy-check-password && \
     make CC=gcc \
-         LDAP_INC="-I/tmp/openldap-2.6.9/include -I/tmp/openldap-2.6.9/servers/slapd" \
+         LDAP_INC="-I/tmp/openldap-${VERSION}/include -I/tmp/openldap-${VERSION}/servers/slapd" \
          LDAP_LIB="-lldap_r -llber" \
          LIBDIR=/opt/bitnami/openldap/lib && \
     mkdir -p /opt/bitnami/openldap/lib/openldap && \
     cp check_password.so /opt/bitnami/openldap/lib/openldap && \
-    cd / && rm -rf /tmp/openldap-ppolicy-check-password /tmp/openldap-2.6.9 /tmp/openldap-2.6.9.tgz && \
+    cd / && rm -rf /tmp/openldap-ppolicy-check-password /tmp/openldap-${VERSION} /tmp/openldap-${VERSION}.tgz && \
     apt-get autoremove --purge -y git build-essential libcrack2-dev libldap2-dev libsasl2-dev libssl-dev groff-base && \
     apt-get update && apt-get upgrade -y && \
     apt-get clean && rm -rf /var/lib/apt/lists /var/cache/apt/archives
@@ -66,7 +67,7 @@ RUN uninstall_packages curl
 
 COPY rootfs /
 RUN /opt/bitnami/scripts/openldap/postunpack.sh
-ENV APP_VERSION="2.6.13" \
+ENV APP_VERSION="${VERSION}" \
     BITNAMI_APP_NAME="openldap" \
     IMAGE_REVISION="0" \
     PATH="/opt/bitnami/openldap/bin:/opt/bitnami/openldap/sbin:$PATH"
