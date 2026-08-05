@@ -35,5 +35,5 @@ jobs:
           context: 2.6/debian-12
           push: true
           tags: |
-            ${{ secrets.DOCKERHUB_USERNAME }}/kerberos-primary-container:${{ github.ref_name }}
-            ${{ secrets.DOCKERHUB_USERNAME }}/kerberos-primary-container:latest
+            ${{ secrets.DOCKERHUB_USERNAME }}/openldap:${{ github.ref_name }}
+            ${{ secrets.DOCKERHUB_USERNAME }}/openldap:latest
