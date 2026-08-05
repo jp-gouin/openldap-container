@@ -1,0 +1,39 @@
+name: Build and Publish Docker Image
+
+# Publosh upon releases
+on:
+  release:
+    types: # This configuration does not affect the page_build event above
+      - created
+      - prereleased 
+
+jobs:
+
+  docker_build:
+    name: Run docker build
+    runs-on: ubuntu-latest
+    steps:
+
+      - name: Check out code
+        uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@d7f5e7f509e45cec5c76c4d5afdd7de93d0b3df5 # v4.1.0
+
+      - name: Login to DockerHub
+        uses: docker/login-action@b45d80f862d83dbcd57f89517bcf500b2ab88fb2 # v4.0.0
+        with:
+          username: ${{ secrets.DOCKERHUB_USERNAME }}
+          password: ${{ secrets.DOCKERHUB_PASSWORD }}
+
+      - name: Build and push container image
+        uses: docker/build-push-action@f9f3042f7e2789586610d6e8b85c8f03e5195baf # v7.2.0
+        with:
+          context: 2.6/debian-12
+          push: true
+          tags: |
+            ${{ secrets.DOCKERHUB_USERNAME }}/openldap:${{ github.ref_name }}
+            ${{ secrets.DOCKERHUB_USERNAME }}/openldap:latest

@@ -226,6 +226,17 @@ is_ldap_not_running() {
     ! is_ldap_running
 }
 
+#########################
+# Wait for OpenLDAP to become ready
+# Arguments:
+#   None
+# Returns:
+#   Whether slapd is ready for queries
+########################
+is_ldap_ready() {
+	debug_execute ldapsearch -Y EXTERNAL -H "ldapi:///" -b "cn=config" -s base "(objectClass=*)" dn
+}
+
 ########################
 # Start OpenLDAP server in background
 # Arguments:
@@ -244,7 +255,7 @@ ldap_start_bg() {
         ulimit -n "$LDAP_ULIMIT_NOFILES"
         am_i_root && flags=("-u" "$LDAP_DAEMON_USER" "${flags[@]}")
         debug_execute slapd "${flags[@]}" &
-        if ! retry_while is_ldap_running "$retries" "$sleep_time"; then
+        if ! retry_while is_ldap_ready "$retries" "$sleep_time"; then
             error "OpenLDAP failed to start"
             return 1
         fi
@@ -576,7 +587,7 @@ EOF
     done
     cat >> "${LDAP_SHARE_DIR}/tree.ldif" << EOF
 # Group creation
-dn: ${LDAP_GROUP/#/cn=},${LDAP_USER_OU/#/ou=},${LDAP_ROOT}
+dn: ${LDAP_GROUP/#/cn=},${LDAP_GROUP_OU/#/ou=},${LDAP_ROOT}
 cn: $LDAP_GROUP
 objectClass: groupOfNames
 # User group membership
@@ -661,18 +672,25 @@ ldap_initialize() {
         # additional configuration
         if [[ ! "$LDAP_PASSWORD_HASH" == "{SSHA}" ]]; then
             ldap_configure_password_hash
-        fi
+        fi        
         if is_boolean_yes "$LDAP_CONFIGURE_PPOLICY"; then
-            ldap_configure_ppolicy
+            # FIX from @tiborauer - configure ppolicy only once on k8s
+            if [[ $(echo $POD_NAME | cut -d - -f 2) -lt 1 ]]; then
+                ldap_configure_ppolicy
+            fi
         fi
         # enable accesslog overlay
         if is_boolean_yes "$LDAP_ENABLE_ACCESSLOG"; then
-            ldap_enable_accesslog
+            # FIX from @tiborauer - configure accesslog only once on k8s
+            if [[ $(echo $POD_NAME | cut -d - -f 2) -lt 1 ]]; then
+                ldap_enable_accesslog
+            fi
         fi
         # enable syncprov overlay
         if is_boolean_yes "$LDAP_ENABLE_SYNCPROV"; then
             ldap_enable_syncprov
         fi
+        # FIX from @jp-gouin - ensure TLS is working for multiple replicas
         # enable tls
         if is_boolean_yes "$LDAP_ENABLE_TLS"; then
             ldap_configure_tls
@@ -948,4 +966,19 @@ olcSpCheckpoint: $LDAP_SYNCPROV_CHECKPPOINT
 olcSpSessionLog: $LDAP_SYNCPROV_SESSIONLOG
 EOF
     debug_execute ldapadd -Q -Y EXTERNAL -H "ldapi:///" -f "${LDAP_SHARE_DIR}/syncprov_create_overlay_configuration.ldif"
+    # FIX from @tiborauer - enable accesslog (once in k8s) overlay in syncprov to ensure accesslog is working for multiple replicas
+    if is_boolean_yes "$LDAP_ENABLE_ACCESSLOG"; then
+        if [[ $(echo $POD_NAME | cut -d - -f 2) -lt 1 ]]; then
+            cat > "${LDAP_SHARE_DIR}/syncprov_create_accesslogoverlay_configuration.ldif" << EOF
+dn: olcOverlay=syncprov,olcDatabase={3}mdb,cn=config
+objectClass: olcOverlayConfig
+objectClass: olcSyncProvConfig
+olcOverlay: syncprov
+olcSpCheckpoint: $LDAP_SYNCPROV_CHECKPPOINT
+olcSpSessionLog: $LDAP_SYNCPROV_SESSIONLOG
+EOF
+            debug_execute ldapadd -Q -Y EXTERNAL -H "ldapi:///" -f "${LDAP_SHARE_DIR}/syncprov_create_accesslogoverlay_configuration.ldif"
+        fi
+    fi
+
 }

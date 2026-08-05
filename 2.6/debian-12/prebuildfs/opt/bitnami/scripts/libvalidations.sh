@@ -52,9 +52,9 @@ is_positive_int() {
 #########################
 is_boolean_yes() {
     local -r bool="${1:-}"
-    # comparison is performed without regard to the case of alphabetic characters
-    shopt -s nocasematch
-    if [[ "$bool" = 1 || "$bool" =~ ^(yes|true)$ ]]; then
+    # converts the string to lowercase
+    local bool_val="${bool,,}"
+    if [[ "$bool_val" = 1 || "$bool_val" =~ ^(yes|true)$ ]]; then
         true
     else
         false
@@ -277,21 +277,11 @@ validate_string() {
                 return 1
                 ;;
             *)
-                break
+                string="$1"
                 ;;
         esac
         shift
     done
-
-    if [ "$#" -gt 1 ]; then
-        stderr_print "too many arguments provided"
-        return 2
-    elif [ "$#" -eq 0 ]; then
-        stderr_print "missing string"
-        return 1
-    else
-        string=$1
-    fi
 
     if [[ "$min_length" -ge 0 ]] && [[ "${#string}" -lt "$min_length" ]]; then
         echo "string length is less than $min_length"
